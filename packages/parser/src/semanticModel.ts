@@ -15,7 +15,7 @@ export interface SemanticSymbol extends SourceRange {
 export interface SemanticReference extends SourceRange {
   name: string;
   scopeId: string;
-  role: "variable-read" | "function-call" | "filter" | "test" | "member" | "named-argument" | "template" | "operator";
+  role: "variable-read" | "function-call" | "method-call" | "filter" | "test" | "member" | "named-argument" | "template" | "operator";
   resolvedSymbolId?: string;
   dynamic?: boolean;
   qualifier?: string;
@@ -61,6 +61,7 @@ export interface DocumentModelOptions {
   globals?: string[];
   contextComplete?: boolean;
   catalogComplete?: boolean;
+  projectCallables?: Readonly<Record<"function" | "filter" | "test", ReadonlySet<string>>>;
 }
 
 export function parseDocument(source: string): HybridDocument { return parseHybridDocument(source); }
@@ -118,10 +119,17 @@ export function createDocumentModel(document: HybridDocument, options: DocumentM
     return result;
   };
   for (const reference of references) {
+    if (reference.role === "method-call") continue; // A receiver method is outside the Twig function and lexical scopes.
     const target = visible(parents.get(reference.scopeId) ?? root, reference.start).find((symbol) => symbol.name === reference.name);
-    if (target) reference.resolvedSymbolId = target.id;
-    else if (isCatalogReference(reference) && getTwigCallable(reference.role === "function-call" ? "function" : reference.role, reference.name)) continue;
-    else if (shouldReportUnresolved(reference, unresolvedMode, globals, options)) diagnostics.push({ code: "unresolved-name", severity: "warning", message: `Unresolved ${referenceLabel(reference.role)} '${reference.name}'.`, start: reference.start, end: reference.end });
+    if (target) {
+      reference.resolvedSymbolId = target.id;
+      continue;
+    }
+    if (isCatalogReference(reference)) {
+      const kind = reference.role === "function-call" ? "function" : reference.role;
+      if (options.projectCallables?.[kind].has(reference.name) || getTwigCallable(kind, reference.name)) continue;
+    }
+    if (shouldReportUnresolved(reference, unresolvedMode, globals, options)) diagnostics.push({ code: "unresolved-name", severity: "warning", message: `Unresolved ${referenceLabel(reference.role)} '${reference.name}'.`, start: reference.start, end: reference.end });
   }
   for (const symbol of symbols.filter((item) => item.kind === "macro")) {
     const macroScope = scopes.filter((scope) => scope.kind === "macro" && scope.start >= symbol.end).sort((a, b) => a.start - b.start)[0];
@@ -211,7 +219,7 @@ function collectExpressionReferences(expression: TwigExpression, scopeAt: (offse
       if (expression.callee.kind === "NameExpression") add(expression.callee, expression.callee.name, "function-call");
       else if (expression.callee.kind === "MemberExpression" && !expression.callee.computed && expression.callee.property.kind === "NameExpression") {
         collectExpressionReferences(expression.callee.object, scopeAt, references, undefinedSafe);
-        add(expression.callee.property, expression.callee.property.name, "function-call", expression.callee.object.kind === "NameExpression" ? expression.callee.object.name : undefined);
+        add(expression.callee.property, expression.callee.property.name, "method-call", expression.callee.object.kind === "NameExpression" ? expression.callee.object.name : undefined);
       }
       else collectExpressionReferences(expression.callee, scopeAt, references, undefinedSafe);
       expression.arguments.forEach((argument) => collectExpressionReferences(argument, scopeAt, references));

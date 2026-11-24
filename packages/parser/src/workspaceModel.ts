@@ -96,10 +96,11 @@ function resolveCrossFileCall(
   uri: string, model: DocumentModel, reference: SemanticReference | null,
   getDocument: (uri: string) => DocumentModel | null, resolver: TemplateUriResolver
 ): { uri: string; symbol: SemanticSymbol } | null {
-  if (!reference || reference.role !== "function-call") return null;
+  if (!reference || (reference.role !== "function-call" && reference.role !== "method-call")) return null;
   let template: string | null = null;
   let exportedName = reference.name;
-  if (reference.qualifier) {
+  if (reference.role === "method-call") {
+    if (!reference.qualifier) return null;
     if (reference.qualifier === "_self") {
       const symbol = model.symbols.find((item) => item.kind === "macro" && item.name === reference.name);
       return symbol ? { uri, symbol } : null;
