@@ -29,7 +29,7 @@ export function registerTwigDiagnosticProvider(
     const currentWorkspacePath = vscode.workspace
       .asRelativePath(document.uri, false)
       .replace(/\\/g, "/");
-    const templateRoots = getConfiguredTemplateRoots();
+    const templateRoots = getConfiguredTemplateRoots(document.uri);
 
     const model = getCachedDocumentModel(document);
     const syntaxDiagnostics = model ? analyzeHybridDiagnostics(

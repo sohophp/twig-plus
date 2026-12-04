@@ -53,7 +53,7 @@ export function registerTwigDefinitionProvider(
       const currentWorkspacePath = vscode.workspace
         .asRelativePath(document.uri, false)
         .replace(/\\/g, "/");
-      const templateRoots = getConfiguredTemplateRoots();
+      const templateRoots = getConfiguredTemplateRoots(document.uri);
 
       const resolvedWorkspacePath = resolveTemplateWorkspacePath(
         relativePaths,
@@ -129,7 +129,7 @@ async function provideBlockDefinition(
   const currentWorkspacePath = vscode.workspace
     .asRelativePath(document.uri, false)
     .replace(/\\/g, "/");
-  const templateRoots = getConfiguredTemplateRoots();
+  const templateRoots = getConfiguredTemplateRoots(document.uri);
 
   const resolvedWorkspacePath = resolveTemplateWorkspacePath(
     relativePaths,
@@ -223,7 +223,7 @@ async function resolveTemplateUri(
   const currentWorkspacePath = vscode.workspace
     .asRelativePath(document.uri, false)
     .replace(/\\/g, "/");
-  const templateRoots = getConfiguredTemplateRoots();
+  const templateRoots = getConfiguredTemplateRoots(document.uri);
 
   const resolvedWorkspacePath = resolveTemplateWorkspacePath(
     relativePaths,
