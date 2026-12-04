@@ -5,7 +5,7 @@
 ## 1.3.16 - 2026-12-04
 
 - Keep nested mapping braces balanced in Twig output expressions.
-- Resolve template references under `static/view/` by default for diagnostics, completion, and Go to Definition.
+- Read template roots for the active resource when showing extension status or resolving template references in a multi-root workspace.
 - Recognize project Twig callables and distinguish receiver methods from global functions.
 
 ## 1.3.15 - 2026-11-23

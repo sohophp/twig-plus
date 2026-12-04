@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import { DEFAULT_TEMPLATE_ROOTS } from "@twig-plus/parser";
 
-export function getConfiguredTemplateRoots(): string[] {
-  const config = vscode.workspace.getConfiguration("twigPlus");
+export function getConfiguredTemplateRoots(resource: vscode.Uri | undefined): string[] {
+  const config = vscode.workspace.getConfiguration("twigPlus", resource);
   const configuredRoots = config.get<string[]>("templates.roots", [
     ...DEFAULT_TEMPLATE_ROOTS
   ]);

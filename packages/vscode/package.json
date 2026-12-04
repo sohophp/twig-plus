@@ -214,8 +214,7 @@
           "default": [
             "templates",
             "app/Resources/views",
-            "src/*/Resources/views",
-            "static/view"
+            "src/*/Resources/views"
           ],
           "items": {
             "type": "string"

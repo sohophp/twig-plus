@@ -19,8 +19,7 @@ export type TemplateNamespaces = Record<string, string[]>;
 export const DEFAULT_TEMPLATE_ROOTS = [
   "templates",
   "app/Resources/views",
-  "src/*/Resources/views",
-  "static/view"
+  "src/*/Resources/views"
 ];
 
 export function getTemplateReferenceMatch(

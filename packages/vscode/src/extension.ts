@@ -68,7 +68,7 @@ async function showTwigPlusStatus(context: vscode.ExtensionContext): Promise<voi
   const config = vscode.workspace.getConfiguration();
   const twigLanguageSettings = config.get<Record<string, unknown>>("[twig]") ?? {};
   const formatConfig = vscode.workspace.getConfiguration("twigPlus.format");
-  const templateRoots = getConfiguredTemplateRoots();
+  const templateRoots = getConfiguredTemplateRoots(editor?.document.uri);
   const document = editor?.document;
   const lines = [
     `TwigPlus ${context.extension.packageJSON.version ?? "(unknown version)"}`,

@@ -68,7 +68,7 @@ async function getWorkspaceModel(document: vscode.TextDocument): Promise<{ model
       : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
     return { uri: uri.toString(), source };
   }));
-  const roots = getConfiguredTemplateRoots();
+  const roots = getConfiguredTemplateRoots(document.uri);
   return { model: createWorkspaceModel(inputs, (fromUri, reference) => {
     const from = vscode.Uri.parse(fromUri);
     const current = vscode.workspace.asRelativePath(from, false).replace(/\\/g, "/");

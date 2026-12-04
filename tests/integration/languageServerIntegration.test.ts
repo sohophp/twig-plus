@@ -309,9 +309,9 @@ describe("bundled TwigPlus language server", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it("resolves extends and include under static/view and flags missing templates", async () => {
+  it("resolves extends and include under a project-configured root and flags missing templates", async () => {
     temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "twig-plus-views-"));
-    const views = path.join(temporaryDirectory, "static", "view");
+    const views = path.join(temporaryDirectory, "theme", "views");
     await mkdir(views, { recursive: true });
     const targets = ["layout.html.twig", "header.html.twig"];
     for (const name of targets) await writeFile(path.join(views, name), "");
@@ -325,6 +325,7 @@ describe("bundled TwigPlus language server", () => {
     const client = startClient();
     await client.request("initialize", { processId: process.pid, rootUri, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: "site" }] });
     client.notify("initialized", {});
+    client.notify("workspace/didChangeConfiguration", { settings: { twigPlus: { templates: { roots: ["theme/views"] } } } });
     const published = client.waitForNotification("textDocument/publishDiagnostics");
     client.notify("textDocument/didOpen", { textDocument: { uri, languageId: "twig", version: 1, text: source } });
     for (const name of targets) {
