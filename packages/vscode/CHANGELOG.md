@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.17 - 2026-12-04
+
+- Find missing literal templates on demand and add the selected root to the current workspace folder. Preserve existing roots, including overlapping directories.
+
 ## 1.3.16 - 2026-12-04
 
 - Keep nested mapping braces balanced in Twig output expressions.

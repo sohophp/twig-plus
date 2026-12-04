@@ -58,7 +58,7 @@ TwigPlus: Show Status
   - `templates/`
   - `app/Resources/views/`
   - `src/*/Resources/views/`
-  - For other layouts, set `twigPlus.templates.roots` to the workspace-relative directories in the project’s `.vscode/settings.json`.
+- For other layouts, set `twigPlus.templates.roots` to the workspace-relative directories in the project’s `.vscode/settings.json`. On a missing literal template, use **Quick Fix → Find template and configure project root**. Choose the matching file or select its root directory manually. TwigPlus appends the directory to the current folder’s settings and refreshes diagnostics.
 - Resolves same-directory, `./`, `../`, and legacy bundle-style references such as `BlogBundle:post:show.html.twig`
 - Navigates template references used by `extends`, `include`, `embed`, `import`, and `from`
 - Navigates block and macro references when the target can be resolved precisely
@@ -174,7 +174,7 @@ TwigPlus 是面向 VS Code 的 Twig 扩展，为 `.twig` 和 `.html.twig` 文件
 ### 功能
 
 - Twig / HTML / CSS / JavaScript 混合格式化
-- Twig tag、filter、function、模板路径补全，默认索引常用 Symfony 模板目录。其他项目可在 `.vscode/settings.json` 中通过 `twigPlus.templates.roots` 指定相对于工作区的模板目录
+- Twig tag、filter、function、模板路径补全，默认索引常用 Symfony 模板目录。其他项目可在 `.vscode/settings.json` 中通过 `twigPlus.templates.roots` 指定相对于工作区的模板目录。模板路径标黄时，按 `Ctrl+.` 选择「查找模板并配置当前项目的模板目录」，选择匹配文件或手动指定目录。扩展会保留已有目录并刷新诊断。
 - `extends`、`include`、`embed`、`import`、`from`、block、macro 的跳转定位
 - 当前 `<script>` 内局部 JavaScript 标识符的 Definition、安全 Rename 与 Semantic Tokens
 - 由 LSP 提供的嵌套 closing 原子补齐及明确无效 Twig 结构 Quick Fix

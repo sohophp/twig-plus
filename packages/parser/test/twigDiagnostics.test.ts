@@ -35,6 +35,21 @@ describe("Hybrid diagnostics", () => {
     expect(diagnostics[0].message).toContain("twigPlus.templates.roots");
   });
 
+  it("only suggests configuring roots for literal template references", () => {
+    for (const statement of [
+      "include base ~ '/header.twig'", "include 'header.twig' ~ suffix",
+      "include variable with {label: 'page.twig'}", 'extends "#{theme}/page.twig"'
+    ]) {
+      expect(analyzeDiagnostics(`{% ${statement} %}`, ["templates/base.twig"])).toEqual([]);
+    }
+    const paths = ["templates/theme/parts/header.twig"];
+    for (const roots of [["templates", "templates/theme"], ["templates/theme", "templates"]]) {
+      expect(analyzeDiagnostics("{% include 'parts/header.twig' %}", paths, "templates/page.twig", roots)).toEqual([]);
+      expect(analyzeDiagnostics("{% include 'theme/parts/header.twig' %}", paths, "templates/page.twig", roots)).toEqual([]);
+    }
+    expect(analyzeDiagnostics("{% include './sibling.twig' %}", ["page.twig", "sibling.twig"], "page.twig", ["."])).toEqual([]);
+  });
+
   it("resolves same-directory template references before reporting missing templates", () => {
     expect(
       analyzeDiagnostics(

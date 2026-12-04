@@ -58,6 +58,13 @@ export function registerTwigDiagnosticProvider(
 
   context.subscriptions.push(
     collection,
+    vscode.workspace.onDidChangeConfiguration(event => {
+      for (const document of vscode.workspace.textDocuments) {
+        if (event.affectsConfiguration("twigPlus.templates.roots", document.uri)) {
+          void safeRefreshDiagnostics(refreshDiagnostics, document);
+        }
+      }
+    }),
     vscode.workspace.onDidOpenTextDocument((document) => {
       void safeRefreshDiagnostics(refreshDiagnostics, document);
     }),

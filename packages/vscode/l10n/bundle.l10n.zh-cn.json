@@ -1,0 +1,12 @@
+{
+  "Find template and configure project root…": "查找模板并配置当前项目的模板目录…",
+  "Add template root: {0}": "添加模板根目录：{0}",
+  "Choose a template directory manually…": "手动选择模板目录…",
+  "Find template: {0}": "查找模板：{0}",
+  "Select a file to add its template root to {0}": "选择匹配文件，将对应模板目录添加到项目 {0}",
+  "Search limited to {0} results in {1}. Select a match or choose a directory.": "在 {1} 中最多显示 {0} 个搜索结果。请选择匹配项或手动选择目录。",
+  "No matching file in {0}. Choose the directory that should contain this template.": "在 {0} 中未找到匹配文件。请手动选择该模板所在的根目录。",
+  "Add template root": "添加模板目录",
+  "Select a literal directory inside {0}.": "请选择 {0} 内路径不含星号的目录。",
+  "Template file not found: {0}": "未找到模板文件：{0}"
+}
