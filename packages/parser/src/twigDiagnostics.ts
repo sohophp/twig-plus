@@ -80,8 +80,12 @@ export function analyzeHybridDiagnostics(
 }
 
 function extractTemplateRelation(node: TwigNode): { reference: string; start: number; end: number } | null {
-  const token = node.statement?.tokens.find((item) => item.kind === "string");
-  if (!token) return null;
+  const tokens = node.statement?.tokens.filter(item => item.kind !== "whitespace" && item.kind !== "eof");
+  const token = tokens?.[1];
+  if (token?.kind !== "string" || !token.complete) return null;
+  const next = tokens?.[2];
+  if (next && !["with", "only", "ignore", "as", "import"].includes(next.value)) return null;
+  if (token.value.startsWith('"') && token.value.includes("#{")) return null;
   const reference = token.value.slice(1, token.complete ? -1 : undefined);
   return { reference, start: token.start + 1, end: Math.max(token.start + 1, token.end - (token.complete ? 1 : 0)) };
 }

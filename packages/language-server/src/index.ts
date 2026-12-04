@@ -1216,7 +1216,7 @@ function isInTemplateRoots(file: string, folders: string[], roots?: string[]): b
     const relative = path.relative(workspaceRoot, file).replaceAll(path.sep, "/");
     if (relative.startsWith("../") || path.isAbsolute(relative)) continue;
     const segments = relative.split("/");
-    if (patterns.some((pattern) => pattern.replaceAll("\\", "/").split("/").filter(Boolean)
+    if (patterns.some((pattern) => pattern.replaceAll("\\", "/").split("/").filter(segment => segment && segment !== ".")
       .every((segment, index) => segment === "*" ? Boolean(segments[index]) : segments[index] === segment))) return true;
   }
   return false;

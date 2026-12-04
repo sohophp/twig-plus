@@ -100,12 +100,12 @@ export function collectTemplateReferenceAliases(
 ): string[] {
   const normalized = workspacePath.replace(/\\/g, "/");
   const aliases = new Set<string>();
-  const relativeReference = mapWorkspaceTemplateToReferenceWithRoots(
-    normalized,
-    templateRoots
-  );
-
-  aliases.add(relativeReference);
+  // A file can have distinct loader names under overlapping configured roots.
+  for (const root of normalizeTemplateRoots(templateRoots)) {
+    const match = matchTemplateRoot(normalized, root);
+    if (match) aliases.add(match.relativePath);
+  }
+  if (!aliases.size) aliases.add(normalized);
 
   for (const [namespace, roots] of Object.entries(templateNamespaces)) {
     const namespaceRelative = mapWorkspaceTemplateToReferenceWithRoots(normalized, roots);
@@ -281,7 +281,7 @@ function resolveContextualWorkspacePath(
     return null;
   }
 
-  const candidateWorkspacePath = `${currentRoot.rootPath}/${candidateRelativePath}`;
+  const candidateWorkspacePath = joinPath(currentRoot.rootPath, candidateRelativePath);
   const normalizedCandidate = candidateWorkspacePath.replace(/\\/g, "/");
 
   return (
@@ -358,6 +358,7 @@ function matchTemplateRoot(
   workspacePath: string,
   rootPattern: string
 ): { rootPath: string; relativePath: string } | null {
+  if (rootPattern === ".") return { rootPath: "", relativePath: workspacePath };
   if (!rootPattern.includes("*")) {
     const prefix = `${rootPattern}/`;
     return workspacePath.startsWith(prefix)

@@ -1,19 +1,24 @@
 import * as vscode from "vscode";
 import { TWIG_DOCUMENT_SELECTOR } from "../language/documentSelector";
 
+import { findTemplateRoot, findTemplateRootCommand, isRootRelativeTemplate } from "./templateRootAction";
+
 export function registerTwigCodeActionProvider(
   context: vscode.ExtensionContext
 ): void {
   const provider: vscode.CodeActionProvider = {
     provideCodeActions(document, range, actionContext) {
       const actions: vscode.CodeAction[] = [];
-      const hasTemplateRootDiagnostic = actionContext.diagnostics.some(
-        (diagnostic) =>
-          diagnostic.source === "TwigPlus" &&
-          diagnostic.message.includes("twigPlus.templates.roots")
-      );
-
-      if (hasTemplateRootDiagnostic) {
+      const missing = actionContext.diagnostics.filter(d => d.source === "TwigPlus" && d.code === "missing-template");
+      for (const diagnostic of missing) {
+        const reference = document.getText(diagnostic.range);
+        if (!vscode.workspace.getWorkspaceFolder(document.uri) || !isRootRelativeTemplate(reference)) continue;
+        const action = new vscode.CodeAction(vscode.l10n.t("Find template and configure project root…"), vscode.CodeActionKind.QuickFix);
+        action.command = { title: action.title, command: findTemplateRootCommand, arguments: [document.uri, reference] };
+        action.diagnostics = [diagnostic];
+        actions.push(action);
+      }
+      if (missing.length) {
         const action = new vscode.CodeAction("Open TwigPlus template roots setting", vscode.CodeActionKind.QuickFix);
         action.command = { title: action.title, command: "workbench.action.openSettings", arguments: ["twigPlus.templates.roots"] };
         actions.push(action);
@@ -29,6 +34,7 @@ export function registerTwigCodeActionProvider(
   };
 
   context.subscriptions.push(
+    vscode.commands.registerCommand(findTemplateRootCommand, findTemplateRoot),
     vscode.languages.registerCodeActionsProvider(TWIG_DOCUMENT_SELECTOR, provider, {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix]
     })
