@@ -214,7 +214,26 @@
           "name": "variable.other.twig"
         },
         {
-          "match": "[.(),\\[\\]{}]",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.twig"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.twig"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#twig-expression"
+            }
+          ]
+        },
+        {
+          "match": "[.(),\\[\\]}]",
           "name": "punctuation.twig"
         }
       ]

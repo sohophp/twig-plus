@@ -309,6 +309,35 @@ describe("bundled TwigPlus language server", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
+  it("resolves extends and include under static/view and flags missing templates", async () => {
+    temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "twig-plus-views-"));
+    const views = path.join(temporaryDirectory, "static", "view");
+    await mkdir(views, { recursive: true });
+    const targets = ["layout.html.twig", "header.html.twig"];
+    for (const name of targets) await writeFile(path.join(views, name), "");
+    const source = [
+      `{% extends 'layout.html.twig' %}`,
+      `{% include "header.html.twig" with {menu: true} %}`,
+      `{% include "missing.html.twig" %}`
+    ].join("\n");
+    const rootUri = pathToFileURL(temporaryDirectory).href;
+    const uri = pathToFileURL(path.join(views, "page.html.twig")).href;
+    const client = startClient();
+    await client.request("initialize", { processId: process.pid, rootUri, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: "site" }] });
+    client.notify("initialized", {});
+    const published = client.waitForNotification("textDocument/publishDiagnostics");
+    client.notify("textDocument/didOpen", { textDocument: { uri, languageId: "twig", version: 1, text: source } });
+    for (const name of targets) {
+      const definition = await client.request("textDocument/definition", {
+        textDocument: { uri }, position: positionAt(source, source.indexOf(name) + 1)
+      });
+      expect(definition.result).toMatchObject({ uri: pathToFileURL(path.join(views, name)).href });
+    }
+    expect((await published).params.diagnostics).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('Template "missing.html.twig"') })
+    ]);
+  });
+
   it("indexes workspace templates and removes deleted targets without stale definitions", async () => {
     temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "twig-plus-lsp-"));
     const templates = path.join(temporaryDirectory, "templates");
