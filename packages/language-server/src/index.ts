@@ -40,7 +40,7 @@ interface LoadedProjectMetadata {
   globals: string[];
   globalTypes: Record<string, string>;
   types: ProjectTypeIndex;
-  catalogComplete: boolean;
+  catalogsByRoot: Map<string, { complete: boolean; callables: Record<"function" | "filter" | "test", Set<string>> }>;
   twigVersion?: string;
   symfonyVersion?: string;
   contexts: LoadedControllerContext[];
@@ -137,7 +137,7 @@ export function startLanguageServer(options: TwigPlusServerOptions = {}): void {
   const embeddedJavaScript = new EmbeddedJavaScriptService();
   const completionRegistry = new TwigCompletionRegistry();
   let projectMetadata: LoadedProjectMetadata = {
-    completions: [], globals: [], globalTypes: {}, types: {}, catalogComplete: false, contexts: [], packages: [], packageVersions: {},
+    completions: [], globals: [], globalTypes: {}, types: {}, catalogsByRoot: new Map(), contexts: [], packages: [], packageVersions: {},
     references: { route: [], asset: [], translation: [], form: [], security: [], fragment: [], importmap: [] },
     referenceCatalogsComplete: new Set()
   };
@@ -199,11 +199,13 @@ export function startLanguageServer(options: TwigPlusServerOptions = {}): void {
     const documentSettings = settingsFor(document.uri);
     const legacyUnresolved = documentSettings.diagnostics?.unresolvedNames ?? options.diagnoseUnresolvedNames;
     const context = contextFor(document.uri);
+    const catalog = projectMetadata.catalogsByRoot.get(workspaceRootFor(document.uri, workspaceFolders) ?? "");
     const model = createDocumentModel(parseDocument(document.getText()), {
       globals: [...(documentSettings.diagnostics?.globals ?? options.globals ?? []), ...projectMetadata.globals, ...Object.keys(context?.variables ?? {})],
       unresolvedNameMode: documentSettings.diagnostics?.unresolvedNameMode ?? (legacyUnresolved === undefined ? "safe" : legacyUnresolved ? "strict" : "off"),
       contextComplete: context?.complete,
-      catalogComplete: projectMetadata.catalogComplete
+      catalogComplete: catalog?.complete,
+      projectCallables: catalog?.callables
     });
     cache.set(document.uri, { version: document.version, model });
     return model;
@@ -228,6 +230,7 @@ export function startLanguageServer(options: TwigPlusServerOptions = {}): void {
     }
     workspaceModelCache = null;
     projectMetadata = await readProjectCompletionMetadata(workspaceFolders);
+    cache.clear(); // Open documents may have been analyzed against the previous catalog.
     diskContexts = projectMetadata.contexts;
     diskTypes = projectMetadata.types;
     projectMetadata.contexts = mergeProjectContexts([...diskContexts, ...[...liveContextsByRoot.values()].flat()]);
@@ -638,7 +641,7 @@ export function startLanguageServer(options: TwigPlusServerOptions = {}): void {
     const contextWord = wordAt(document.getText(), offset);
     const controllerContext = contextFor(document.uri);
     const contextReference = model.getReferenceAt(offset);
-    const memberContext = contextWord && (contextReference?.role === "member" || contextReference?.role === "function-call") && contextReference.name === contextWord.value
+    const memberContext = contextWord && (contextReference?.role === "member" || contextReference?.role === "method-call") && contextReference.name === contextWord.value
       ? getTwigMemberContext(document.getText(), contextWord.end) : null;
     // A member token alone does not prove that its receiver is the PHP context
     // variable: local Twig declarations may shadow the same root name.
@@ -698,7 +701,7 @@ export function startLanguageServer(options: TwigPlusServerOptions = {}): void {
     if (target) return toRange(document, target.nameRange);
     await workspaceReady;
     const reference = model.getReferenceAt(offset);
-    return reference?.role === "function-call" && workspaceFor().getDefinition(document.uri, offset) ? toRange(document, reference) : null;
+    return (reference?.role === "function-call" || reference?.role === "method-call") && workspaceFor().getDefinition(document.uri, offset) ? toRange(document, reference) : null;
   });
   connection.onRenameRequest(async (params, cancellation) => {
     const document = documents.get(params.textDocument.uri); if (!document) return null;
@@ -1017,7 +1020,7 @@ async function readProjectCompletionMetadata(folders: string[]): Promise<LoadedP
   const globalTypes: Record<string, string> = {};
   const types: LoadedProjectMetadata["types"] = {};
   const contexts: LoadedProjectMetadata["contexts"] = [];
-  let catalogComplete = false;
+  const catalogsByRoot: LoadedProjectMetadata["catalogsByRoot"] = new Map();
   let twigVersion: string | undefined;
   let symfonyVersion: string | undefined;
   const packages: string[] = [];
@@ -1034,12 +1037,15 @@ async function readProjectCompletionMetadata(folders: string[]): Promise<LoadedP
       const workspaceRoot = fileURLToPath(uri);
       const folderTypes: LoadedProjectMetadata["types"] = {};
       if (typeof value?.projectRoot === "string" && path.resolve(value.projectRoot) !== path.resolve(workspaceRoot)) continue;
+      const callables = { function: new Set<string>(), filter: new Set<string>(), test: new Set<string>() };
+      catalogsByRoot.set(uri, { complete: value.environment?.catalogComplete === true, callables });
       const rawEntries = [
         ...(Array.isArray(value?.completions) ? value.completions : []),
         ...Object.values(isRecord(value?.symbols) ? value.symbols : {}).flatMap((entries) => Array.isArray(entries) ? entries : [])
       ];
       for (const entry of rawEntries.slice(0, maxEntries)) {
         if (!isRecord(entry) || !["tag", "filter", "function", "test"].includes(String(entry.kind)) || typeof entry.name !== "string") continue;
+        if (entry.kind === "function" || entry.kind === "filter" || entry.kind === "test") callables[entry.kind].add(entry.name);
         completions.push({
           kind: entry.kind as ProjectCompletionEntry["kind"], name: entry.name,
           detail: typeof entry.detail === "string" ? entry.detail : undefined,
@@ -1115,7 +1121,6 @@ async function readProjectCompletionMetadata(folders: string[]): Promise<LoadedP
       if (isRecord(value?.environment)) {
         if (typeof value.environment.twigVersion === "string" && /^3\.\d+(?:\.\d+)?/.test(value.environment.twigVersion)) twigVersion ??= value.environment.twigVersion;
         if (typeof value.environment.symfonyVersion === "string" && /^\d+\.\d+(?:\.\d+)?/.test(value.environment.symfonyVersion)) symfonyVersion ??= value.environment.symfonyVersion;
-        if (value.environment.catalogComplete === true) catalogComplete = true;
         if (Array.isArray(value.environment.packages)) packages.push(...value.environment.packages.filter((item: unknown): item is string => typeof item === "string").slice(0, maxEntries));
         if (isRecord(value.environment.packageVersions)) for (const [name, version] of Object.entries(value.environment.packageVersions).slice(0, maxEntries)) {
           if (/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(name) && typeof version === "string" && /^v?\d+\.\d+/.test(version)) packageVersions[name] = version.replace(/^v/, "");
@@ -1145,7 +1150,7 @@ async function readProjectCompletionMetadata(folders: string[]): Promise<LoadedP
     references[kind] = references[kind].filter((entry, index, all) => all.findIndex((item) => item.name === entry.name) === index);
   }
   if (symfonyVersion && !packageVersions["symfony/twig-bridge"]) packageVersions["symfony/twig-bridge"] = symfonyVersion;
-  return { completions, globals: [...new Set(globals)], globalTypes, types, contexts: mergeProjectContexts(contexts), catalogComplete, twigVersion, symfonyVersion, packages: [...new Set(packages)], packageVersions, references, referenceCatalogsComplete };
+  return { completions, globals: [...new Set(globals)], globalTypes, types, contexts: mergeProjectContexts(contexts), catalogsByRoot, twigVersion, symfonyVersion, packages: [...new Set(packages)], packageVersions, references, referenceCatalogsComplete };
 }
 
 async function readComposerEnvironment(folders: string[]): Promise<ComposerEnvironment> {

@@ -196,6 +196,42 @@ describe("bundled TwigPlus language server", () => {
     expect((await progress).params).toMatchObject({ uri, stage: "parse", status: "started" });
   }, 15_000);
 
+  it("recognizes project callables in diagnostics and refreshes open templates when registrations change", async () => {
+    temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "twig-plus-callables-"));
+    const rootUri = pathToFileURL(temporaryDirectory).toString();
+    const directory = path.join(temporaryDirectory, ".twig-plus");
+    const file = path.join(directory, "symfony-metadata.json");
+    await mkdir(directory);
+    const writeCatalog = (name: string) => writeFile(file, JSON.stringify({
+      environment: { catalogComplete: true },
+      completions: [{ kind: "function", name, signature: name + "($text, $group)" }],
+      symbols: { filters: [{ kind: "filter", name: "caption" }], tests: [{ kind: "test", name: "public" }] }
+    }));
+    await writeCatalog("__");
+    const client = startClient();
+    await client.request("initialize", { processId: process.pid, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: "fixture" }] });
+    client.notify("initialized", {});
+    const uri = rootUri + "/templates/page.html.twig";
+    const source = "{{ __('Home', 'Base')|caption }} {{ 'x' is public }} {{ missing() }} {{ 'x'|__ }}";
+    const messagesAfterIndex = async (marker: string) => {
+      while (true) {
+        const event = await client.waitForNotification("textDocument/publishDiagnostics");
+        const messages = event.params.diagnostics.map((item: { message: string }) => item.message);
+        if (messages.includes(marker)) return messages;
+      }
+    };
+    const first = messagesAfterIndex("Unresolved function 'missing'.");
+    client.notify("textDocument/didOpen", { textDocument: { uri, languageId: "twig", version: 1, text: source } });
+    expect(await first).toEqual(["Unresolved function 'missing'.", "Unresolved filter '__'."]);
+    const hover = await client.request("textDocument/hover", { textDocument: { uri }, position: positionAt(source, source.indexOf("__") + 1) });
+    expect(hover.result.contents.value).toContain("__($text, $group)");
+
+    await writeCatalog("missing");
+    const next = messagesAfterIndex("Unresolved function '__'.");
+    client.notify("workspace/didChangeWatchedFiles", { changes: [{ uri: pathToFileURL(file).toString(), type: 2 }] });
+    expect(await next).toEqual(["Unresolved function '__'.", "Unresolved filter '__'."]);
+  });
+
   it("keeps defined completion, narrowing and closing-tag context consistent", async () => {
     const client = startClient();
     await client.request("initialize", { processId: process.pid, rootUri: null, capabilities: {}, workspaceFolders: [] });
@@ -271,6 +307,35 @@ describe("bundled TwigPlus language server", () => {
     });
     expect((await warning).params).toMatchObject({ type: 1, message: expect.stringContaining("did not modify this document") });
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("resolves extends and include under static/view and flags missing templates", async () => {
+    temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "twig-plus-views-"));
+    const views = path.join(temporaryDirectory, "static", "view");
+    await mkdir(views, { recursive: true });
+    const targets = ["layout.html.twig", "header.html.twig"];
+    for (const name of targets) await writeFile(path.join(views, name), "");
+    const source = [
+      `{% extends 'layout.html.twig' %}`,
+      `{% include "header.html.twig" with {menu: true} %}`,
+      `{% include "missing.html.twig" %}`
+    ].join("\n");
+    const rootUri = pathToFileURL(temporaryDirectory).href;
+    const uri = pathToFileURL(path.join(views, "page.html.twig")).href;
+    const client = startClient();
+    await client.request("initialize", { processId: process.pid, rootUri, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: "site" }] });
+    client.notify("initialized", {});
+    const published = client.waitForNotification("textDocument/publishDiagnostics");
+    client.notify("textDocument/didOpen", { textDocument: { uri, languageId: "twig", version: 1, text: source } });
+    for (const name of targets) {
+      const definition = await client.request("textDocument/definition", {
+        textDocument: { uri }, position: positionAt(source, source.indexOf(name) + 1)
+      });
+      expect(definition.result).toMatchObject({ uri: pathToFileURL(path.join(views, name)).href });
+    }
+    expect((await published).params.diagnostics).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('Template "missing.html.twig"') })
+    ]);
   });
 
   it("indexes workspace templates and removes deleted targets without stale definitions", async () => {

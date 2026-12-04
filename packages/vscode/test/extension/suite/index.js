@@ -8,6 +8,7 @@ async function run() {
 
   const tests = [
     testTwigPlusCommandsRegistered,
+    testNestedMappingBracketPairs,
     testForElseExpandSelection,
     testExpressionBoundaryExpandSelection,
     testToggleIndividuallyWrappedTwigComments,
@@ -78,6 +79,21 @@ async function testTwigPlusCommandsRegistered() {
   );
   assert.ok(commands.includes("twigPlus.insertLineBreak"), "atomic Twig Enter command should be registered");
   assert.ok(commands.includes("twigPlus.toggleLineComment"), "Twig line comment command should be registered");
+}
+
+async function testNestedMappingBracketPairs() {
+  const lines = [
+    "{{ item.getImage({attrs:{loading:'lazy'}})|raw }}",
+    "{{ product.getUprightLandscapeImage({attrs:{loading:'lazy'}})|raw }}"
+  ];
+  const document = await vscode.workspace.openTextDocument({ language: "twig", content: lines.join("\n") });
+  const editor = await vscode.window.showTextDocument(document);
+  for (const [line, text] of lines.entries()) {
+    const start = new vscode.Position(line, text.indexOf("{attrs"));
+    editor.selection = new vscode.Selection(start, start);
+    await vscode.commands.executeCommand("editor.action.jumpToBracket");
+    assert.strictEqual(editor.selection.active.character, text.indexOf("}})") + 1);
+  }
 }
 
 async function testForElseExpandSelection() {

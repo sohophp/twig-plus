@@ -33,6 +33,17 @@ describe("DocumentModel", () => {
     ]);
   });
 
+  it("keeps receiver methods out of global function and local variable resolution", () => {
+    const source = `{% set image = row.image %}{{ image.getHtml({alt: missing}) }} {{ row.image?.getHtml() }} {{ getHtml() }}`;
+    const model = createDocumentModel(parseDocument(source), { globals: ["row"], unresolvedNameMode: "strict" });
+    expect(model.references.filter((ref) => ref.name === "getHtml").map((ref) => ref.role)).toEqual([
+      "method-call", "method-call", "function-call"
+    ]);
+    expect(model.diagnostics.map((item) => item.message)).toEqual(["Unresolved name 'missing'.", "Unresolved function 'getHtml'."]);
+    const shadow = createDocumentModel(parseDocument("{% set getHtml = 1 %}{{ image.getHtml() }}"));
+    expect(shadow.findReferences(shadow.symbols[0])).toEqual([]);
+  });
+
   it("models with-map keys as inner lexical bindings", () => {
     const source = `{% with { user: currentUser } %}{{ user.name }}{% endwith %}{{ user }}`;
     const model = createDocumentModel(parseDocument(source), { diagnoseUnresolvedNames: true, globals: ["currentUser"] });
